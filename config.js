@@ -1,37 +1,44 @@
 /*
   Beyond SMP Status configuration
+  --------------------------------
+  GitHub Pages is static hosting, so the browser cannot reliably perform
+  cross-origin health checks against arbitrary websites.
 
-  This site is static and hosted by GitHub Pages.
+  The service monitor is therefore prepared for a small CORS-enabled
+  status endpoint. Until that endpoint exists, the cards remain
+  "NOT MONITORED" rather than inventing an operational state.
 
-  When the Minecraft server exists, set SERVER_ADDRESS to the real Java server
-  address, for example:
-      "play.beyond-smp.com"
-  or:
-      "play.beyond-smp.com:25565"
+  Once a backend/proxy exists, set SERVICE_API_URL to it. It should accept:
+      ?url=https%3A%2F%2Fbeyond-smp.com
 
-  API modes:
-  - "mcstatus": uses the public mcstatus.io REST endpoint.
-  - "custom": uses your own CORS-enabled JSON endpoint.
+  and return JSON in this shape:
+      {
+        "ok": true,
+        "status": 200,
+        "latency_ms": 123,
+        "checked_at": "2026-08-09T19:30:00Z"
+      }
 
-  A custom endpoint is recommended long-term if you want complete control over
-  monitoring, history, caching and service checks.
-
-  IMPORTANT:
-  Leave SERVER_ADDRESS empty until the real server exists. The UI will then
-  show "Server address not configured" rather than inventing an online/offline state.
+  The same endpoint can later monitor Discord and other services.
 */
 
 window.BEYOND_STATUS_CONFIG = {
   SERVER_ADDRESS: "",
   API_MODE: "mcstatus",
-
-  // Used only when API_MODE is "custom".
-  // Your endpoint should return the normalized shape described in README.txt.
   CUSTOM_API_URL: "",
-
-  // Refreshes the live Minecraft check automatically.
   REFRESH_INTERVAL_MS: 60000,
 
-  // Set this to true once you have connected real service-health endpoints.
-  ENABLE_SERVICE_MONITORING: false
+  // Leave empty until a CORS-enabled monitoring endpoint exists.
+  SERVICE_API_URL: "",
+
+  SERVICES: {
+    main: {
+      name: "Main Website",
+      url: "https://beyond-smp.com"
+    },
+    events: {
+      name: "Events Website",
+      url: "https://events.beyond-smp.com"
+    }
+  }
 };

@@ -150,3 +150,51 @@ persistent uptime history.
 DO NOT put secrets in this GitHub Pages repository.
 GitHub Pages code is public. If a future API requires a private token, put the
 token on the server-side proxy, not in config.js.
+
+
+WEBSITE MONITORING (V2)
+-----------------------
+
+The Main Website and Events Website cards are now wired for real monitoring,
+but they remain "NOT MONITORED" until SERVICE_API_URL is configured.
+
+Why not just fetch the sites directly from browser JavaScript?
+
+GitHub Pages runs the page in a visitor's browser. Browsers enforce CORS for
+cross-origin fetch requests, and a normal website cannot reliably use a random
+site as a health-check API. A proper monitor/proxy is therefore the right
+architecture.
+
+When ready, create a small HTTPS endpoint such as:
+
+    https://api.beyond-smp.com/check
+
+It can accept:
+
+    ?url=https://beyond-smp.com
+
+and return:
+
+    {
+      "ok": true,
+      "status": 200,
+      "latency_ms": 123,
+      "checked_at": "2026-08-09T19:30:00Z"
+    }
+
+Then set SERVICE_API_URL in config.js.
+
+The same endpoint can monitor both:
+- https://beyond-smp.com
+- https://events.beyond-smp.com
+
+The frontend already handles:
+- loading/checking state
+- operational state
+- offline state
+- error state
+- response time
+- last checked time
+- automatic refresh
+
+It still does not claim anything is live until the endpoint is connected.

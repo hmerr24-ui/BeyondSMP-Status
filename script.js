@@ -225,6 +225,92 @@
     setOverall("offline", "STATUS CHECK FAILED", "The live Minecraft check could not be completed.");
   }
 
+
+  async function checkWebsiteService(key, cardId, statusId, latencyId, checkedId) {
+    const service = config.SERVICES?.[key];
+    const card = document.getElementById(cardId);
+    if (!service || !card) return { state: "unconfigured" };
+
+    const statusEl = document.getElementById(statusId);
+    const latencyEl = document.getElementById(latencyId);
+    const checkedEl = document.getElementById(checkedId);
+
+    if (!config.SERVICE_API_URL) {
+      setCardState(card, "unconfigured", "NOT MONITORED");
+      statusEl.textContent = "Not monitored";
+      latencyEl.textContent = "—";
+      checkedEl.textContent = "—";
+      return { state: "unconfigured" };
+    }
+
+    setCardState(card, "checking", "CHECKING");
+    statusEl.textContent = "Checking…";
+    latencyEl.textContent = "—";
+    checkedEl.textContent = "Checking…";
+
+    const checkedAt = new Date();
+    const separator = config.SERVICE_API_URL.includes("?") ? "&" : "?";
+    const endpoint =
+      `${config.SERVICE_API_URL}${separator}url=${encodeURIComponent(service.url)}`;
+
+    try {
+      const response = await fetch(endpoint, {
+        headers: { "Accept": "application/json" },
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        throw new Error(`Monitoring API returned HTTP ${response.status}.`);
+      }
+
+      const data = await response.json();
+
+      if (data.ok === true) {
+        setCardState(card, "operational", "OPERATIONAL");
+        statusEl.textContent = "Operational";
+        latencyEl.textContent =
+          data.latency_ms !== undefined && data.latency_ms !== null
+            ? `${Math.round(data.latency_ms)} ms`
+            : "—";
+        checkedEl.textContent = formatTime(checkedAt);
+        return { state: "operational" };
+      }
+
+      setCardState(card, "offline", "OFFLINE");
+      statusEl.textContent = "Offline";
+      latencyEl.textContent = "—";
+      checkedEl.textContent = formatTime(checkedAt);
+      return { state: "offline" };
+    } catch (error) {
+      console.error(`${service.name} check failed`, error);
+      setCardState(card, "offline", "ERROR");
+      statusEl.textContent = "Check failed";
+      latencyEl.textContent = "—";
+      checkedEl.textContent = formatTime(checkedAt);
+      return { state: "error" };
+    }
+  }
+
+  async function checkServices() {
+    const results = await Promise.all([
+      checkWebsiteService("main", "card-main", "main-status", "main-latency", "main-checked"),
+      checkWebsiteService("events", "card-events", "events-status", "events-latency", "events-checked")
+    ]);
+
+    // Minecraft is deliberately allowed to remain unconfigured.
+    // Service monitoring only changes the overall banner when a real API exists.
+    if (!config.SERVICE_API_URL) return;
+
+    const realResults = results.filter(r => r.state !== "unconfigured");
+    if (!realResults.length) return;
+
+    if (realResults.some(r => r.state === "offline" || r.state === "error")) {
+      setOverall("offline", "SOME SYSTEMS NEED ATTENTION", "One or more monitored websites are unavailable.");
+    } else if (realResults.every(r => r.state === "operational") && minecraftState === "unconfigured") {
+      setOverall("operational", "MONITORED WEBSITES OPERATIONAL", "All connected website checks are responding normally.");
+    }
+  }
+
   async function refresh() {
     refreshButton.disabled = true;
     refreshButton.textContent = "CHECKING…";
@@ -232,6 +318,7 @@
 
     try {
       await fetchMinecraft();
+      await checkServices();
     } catch (error) {
       console.error(error);
       showError(error);
