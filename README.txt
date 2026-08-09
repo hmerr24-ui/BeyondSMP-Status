@@ -198,3 +198,26 @@ The frontend already handles:
 - automatic refresh
 
 It still does not claim anything is live until the endpoint is connected.
+
+\n\nWEBSITE MONITORING — V3
+------------------------
+The Main Website and Events Website are now checked automatically by GitHub Actions.
+
+Architecture:
+    Websites -> GitHub Actions -> status.json -> status.beyond-smp.com
+
+The checks happen server-side, avoiding browser CORS problems. The scheduled
+workflow runs every 5 minutes (GitHub may delay scheduled runs). The Status
+page's Refresh button reloads the latest published result; it does not pretend
+to perform a fresh browser-side health check.
+
+To enable:
+1. Upload the ZIP contents to the root of the Status repository.
+2. Commit/push.
+3. Open GitHub Actions -> Website Status Monitor.
+4. Run it manually once with "Run workflow".
+
+After the first successful run, status.json contains real HTTP status,
+response time and last-checked timestamps for both websites.
+
+No live data is invented before the workflow has run.

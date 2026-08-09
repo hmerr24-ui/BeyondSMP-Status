@@ -1,0 +1,17 @@
+{
+  "checked_at": null,
+  "services": {
+    "main": {
+      "state": "unconfigured",
+      "status": null,
+      "latency_ms": null,
+      "checked_at": null
+    },
+    "events": {
+      "state": "unconfigured",
+      "status": null,
+      "latency_ms": null,
+      "checked_at": null
+    }
+  }
+}

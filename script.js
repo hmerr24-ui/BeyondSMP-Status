@@ -226,7 +226,7 @@
   }
 
 
-  async function checkWebsiteService(key, cardId, statusId, latencyId, checkedId) {
+  async function checkWebsiteService(key, cardId, statusId, latencyId, checkedId, statusData) {
     const service = config.SERVICES?.[key];
     const card = document.getElementById(cardId);
     if (!service || !card) return { state: "unconfigured" };
@@ -234,8 +234,9 @@
     const statusEl = document.getElementById(statusId);
     const latencyEl = document.getElementById(latencyId);
     const checkedEl = document.getElementById(checkedId);
+    const result = statusData?.services?.[key];
 
-    if (!config.SERVICE_API_URL) {
+    if (!result || result.state === "unconfigured") {
       setCardState(card, "unconfigured", "NOT MONITORED");
       statusEl.textContent = "Not monitored";
       latencyEl.textContent = "—";
@@ -243,51 +244,54 @@
       return { state: "unconfigured" };
     }
 
-    setCardState(card, "checking", "CHECKING");
-    statusEl.textContent = "Checking…";
+    if (result.state === "operational") {
+      setCardState(card, "operational", "OPERATIONAL");
+      statusEl.textContent = "Operational";
+      latencyEl.textContent = result.latency_ms != null ? `${Math.round(result.latency_ms)} ms` : "—";
+      checkedEl.textContent = result.checked_at ? formatTime(new Date(result.checked_at)) : "—";
+      return { state: "operational" };
+    }
+
+    setCardState(card, "offline", result.state === "error" ? "ERROR" : "OFFLINE");
+    statusEl.textContent = result.state === "error" ? "Check failed" : "Offline";
     latencyEl.textContent = "—";
-    checkedEl.textContent = "Checking…";
+    checkedEl.textContent = result.checked_at ? formatTime(new Date(result.checked_at)) : "—";
+    return { state: result.state === "error" ? "error" : "offline" };
+  }
 
-    const checkedAt = new Date();
-    const separator = config.SERVICE_API_URL.includes("?") ? "&" : "?";
-    const endpoint =
-      `${config.SERVICE_API_URL}${separator}url=${encodeURIComponent(service.url)}`;
-
+  async function checkServices() {
     try {
-      const response = await fetch(endpoint, {
-        headers: { "Accept": "application/json" },
-        cache: "no-store"
+      const response = await fetch(`${config.SERVICE_STATUS_FILE || "status.json"}?t=${Date.now()}`, {
+        cache: "no-store",
+        headers: { "Accept": "application/json" }
       });
-
-      if (!response.ok) {
-        throw new Error(`Monitoring API returned HTTP ${response.status}.`);
-      }
+      if (!response.ok) throw new Error(`Status file returned HTTP ${response.status}.`);
 
       const data = await response.json();
 
-      if (data.ok === true) {
-        setCardState(card, "operational", "OPERATIONAL");
-        statusEl.textContent = "Operational";
-        latencyEl.textContent =
-          data.latency_ms !== undefined && data.latency_ms !== null
-            ? `${Math.round(data.latency_ms)} ms`
-            : "—";
-        checkedEl.textContent = formatTime(checkedAt);
-        return { state: "operational" };
+      const results = await Promise.all([
+        checkWebsiteService("main", "card-main", "main-status", "main-latency", "main-checked", data),
+        checkWebsiteService("events", "card-events", "events-status", "events-latency", "events-checked", data)
+      ]);
+
+      if (data.checked_at) {
+        const checkedAt = new Date(data.checked_at);
+        if (!Number.isNaN(checkedAt.getTime())) {
+          els.pageChecked.textContent = `Monitor checked ${formatTime(checkedAt)}`;
+        }
       }
 
-      setCardState(card, "offline", "OFFLINE");
-      statusEl.textContent = "Offline";
-      latencyEl.textContent = "—";
-      checkedEl.textContent = formatTime(checkedAt);
-      return { state: "offline" };
+      const realResults = results.filter(r => r.state !== "unconfigured");
+      if (!realResults.length) return;
+
+      if (realResults.some(r => r.state === "offline" || r.state === "error")) {
+        setOverall("offline", "SOME SYSTEMS NEED ATTENTION", "One or more monitored websites are unavailable.");
+      } else if (realResults.every(r => r.state === "operational") && minecraftState === "unconfigured") {
+        setOverall("operational", "ALL MONITORED WEBSITES OPERATIONAL", "The latest automated checks are responding normally.");
+      }
     } catch (error) {
-      console.error(`${service.name} check failed`, error);
-      setCardState(card, "offline", "ERROR");
-      statusEl.textContent = "Check failed";
-      latencyEl.textContent = "—";
-      checkedEl.textContent = formatTime(checkedAt);
-      return { state: "error" };
+      console.error("Website status file could not be loaded", error);
+      setOverall("offline", "STATUS DATA UNAVAILABLE", "The latest automated website checks could not be loaded.");
     }
   }
 
