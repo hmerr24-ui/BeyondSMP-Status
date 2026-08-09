@@ -1,0 +1,256 @@
+(() => {
+  const config = window.BEYOND_STATUS_CONFIG || {};
+  const refreshButton = document.getElementById("refresh-button");
+
+  const els = {
+    overall: document.getElementById("overall-status"),
+    overallTitle: document.getElementById("overall-title"),
+    overallDetail: document.getElementById("overall-detail"),
+
+    mcCard: document.getElementById("card-minecraft"),
+    mcPlayers: document.getElementById("minecraft-players"),
+    mcVersion: document.getElementById("minecraft-version"),
+    mcPing: document.getElementById("minecraft-ping"),
+    mcNote: document.getElementById("minecraft-note"),
+    mcChecked: document.getElementById("minecraft-checked"),
+
+    mcIcon: document.getElementById("minecraft-state-icon"),
+    mcEyebrow: document.getElementById("minecraft-eyebrow"),
+    mcTitle: document.getElementById("minecraft-state-title"),
+    mcText: document.getElementById("minecraft-state-text"),
+    mcDetailPlayers: document.getElementById("mc-detail-players"),
+    mcDetailCapacity: document.getElementById("mc-detail-capacity"),
+    mcDetailVersion: document.getElementById("mc-detail-version"),
+    mcDetailPing: document.getElementById("mc-detail-ping"),
+    mcDetailChecked: document.getElementById("mc-detail-checked"),
+    mcMotd: document.getElementById("mc-motd"),
+
+    pageChecked: document.getElementById("page-checked")
+  };
+
+  let minecraftState = "unconfigured";
+
+  function formatTime(date = new Date()) {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    }).format(date);
+  }
+
+  function setCardState(card, state, label) {
+    card.dataset.state = state;
+    const pill = card.querySelector(".state-pill");
+    if (pill) pill.textContent = label;
+  }
+
+  function setOverall(state, title, detail) {
+    els.overall.dataset.state = state;
+    els.overallTitle.textContent = title;
+    els.overallDetail.textContent = detail;
+  }
+
+  function resetMinecraftFields() {
+    els.mcPlayers.textContent = "—";
+    els.mcVersion.textContent = "—";
+    els.mcPing.textContent = "—";
+    els.mcDetailPlayers.textContent = "—";
+    els.mcDetailCapacity.textContent = "—";
+    els.mcDetailVersion.textContent = "—";
+    els.mcDetailPing.textContent = "—";
+    els.mcDetailChecked.textContent = "—";
+    els.mcChecked.textContent = "Not checked";
+    els.mcMotd.textContent = "Not available until the server monitor is connected.";
+  }
+
+  function showUnconfigured() {
+    minecraftState = "unconfigured";
+    setCardState(els.mcCard, "unconfigured", "NOT CONFIGURED");
+    resetMinecraftFields();
+
+    els.mcIcon.textContent = "?";
+    els.mcEyebrow.textContent = "MONITORING SETUP";
+    els.mcTitle.textContent = "SERVER ADDRESS NOT CONFIGURED";
+    els.mcText.textContent =
+      "No Minecraft server address has been supplied yet, so this page will not pretend the server is online or offline.";
+    els.mcNote.textContent = "Monitoring is ready to connect.";
+    setOverall("loading", "MONITORING SETUP INCOMPLETE", "Minecraft server address has not been configured.");
+  }
+
+  function showLoading() {
+    minecraftState = "loading";
+    setCardState(els.mcCard, "checking", "CHECKING");
+    els.mcIcon.textContent = "…";
+    els.mcEyebrow.textContent = "LIVE GAME SERVICE";
+    els.mcTitle.textContent = "CHECKING MINECRAFT SERVER";
+    els.mcText.textContent = "Contacting the configured status endpoint…";
+    els.mcNote.textContent = "Fetching live information…";
+    setOverall("loading", "CHECKING SYSTEMS", "Updating Minecraft server status…");
+  }
+
+  function showOffline(checkedAt, message = "The configured status endpoint reports that the server is offline.") {
+    minecraftState = "offline";
+    setCardState(els.mcCard, "offline", "OFFLINE");
+    resetMinecraftFields();
+
+    els.mcIcon.textContent = "×";
+    els.mcEyebrow.textContent = "LIVE GAME SERVICE";
+    els.mcTitle.textContent = "MINECRAFT SERVER OFFLINE";
+    els.mcText.textContent = message;
+    els.mcNote.textContent = "Server is offline.";
+    els.mcChecked.textContent = `Checked ${formatTime(checkedAt)}`;
+    els.mcDetailChecked.textContent = formatTime(checkedAt);
+    els.mcMotd.textContent = "Not available while the server is offline.";
+    setOverall("offline", "MINECRAFT SERVER OFFLINE", "The status monitor returned an offline state.");
+  }
+
+  function cleanText(value) {
+    if (value === null || value === undefined) return null;
+    return String(value).replace(/\u00a7[0-9A-FK-OR]/gi, "").trim();
+  }
+
+  function normaliseMcStatus(data, checkedAt) {
+    // mcstatus.io shape
+    if (typeof data.online === "boolean") {
+      return {
+        online: data.online,
+        playersOnline: data.players?.online ?? null,
+        playersMax: data.players?.max ?? null,
+        version: data.version?.name_clean ?? data.version?.name ?? null,
+        ping: data.latency ?? data.ping ?? null,
+        motd: cleanText(data.motd?.clean ?? data.motd?.raw ?? null),
+        checkedAt
+      };
+    }
+
+    // mcsrvstat.us-style shape, useful if a custom proxy is used later.
+    return {
+      online: data.online === true,
+      playersOnline: data.players?.online ?? null,
+      playersMax: data.players?.max ?? null,
+      version: data.version ?? data.protocol?.name ?? null,
+      ping: data.ping ?? null,
+      motd: cleanText(data.motd?.clean?.join?.("\n") ?? data.motd?.clean ?? data.motd?.raw ?? null),
+      checkedAt
+    };
+  }
+
+  async function fetchMinecraft() {
+    if (!config.SERVER_ADDRESS) {
+      showUnconfigured();
+      return;
+    }
+
+    showLoading();
+
+    const checkedAt = new Date();
+    let url;
+
+    if (config.API_MODE === "custom") {
+      if (!config.CUSTOM_API_URL) {
+        throw new Error("Custom API mode is enabled, but CUSTOM_API_URL is empty.");
+      }
+      const separator = config.CUSTOM_API_URL.includes("?") ? "&" : "?";
+      url = `${config.CUSTOM_API_URL}${separator}address=${encodeURIComponent(config.SERVER_ADDRESS)}`;
+    } else {
+      // mcstatus.io's Java status endpoint.
+      url = `https://api.mcstatus.io/v2/status/java/${encodeURIComponent(config.SERVER_ADDRESS)}`;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        headers: { "Accept": "application/json" },
+        cache: "no-store",
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        throw new Error(`Status API returned HTTP ${response.status}.`);
+      }
+
+      const data = await response.json();
+      const result = normaliseMcStatus(data, checkedAt);
+
+      if (!result.online) {
+        showOffline(checkedAt);
+        return;
+      }
+
+      minecraftState = "operational";
+      setCardState(els.mcCard, "operational", "ONLINE");
+
+      const players = result.playersOnline ?? "—";
+      const max = result.playersMax ?? "—";
+      const version = result.version || "—";
+      const ping = result.ping !== null && result.ping !== undefined ? `${Math.round(result.ping)} ms` : "—";
+
+      els.mcPlayers.textContent = `${players}/${max}`;
+      els.mcVersion.textContent = version;
+      els.mcPing.textContent = ping;
+      els.mcNote.textContent = "Live server information retrieved.";
+      els.mcChecked.textContent = `Checked ${formatTime(checkedAt)}`;
+
+      els.mcIcon.textContent = "✓";
+      els.mcEyebrow.textContent = "LIVE GAME SERVICE";
+      els.mcTitle.textContent = "MINECRAFT SERVER ONLINE";
+      els.mcText.textContent = "The configured status monitor reports that the Minecraft server is reachable.";
+
+      els.mcDetailPlayers.textContent = players;
+      els.mcDetailCapacity.textContent = max;
+      els.mcDetailVersion.textContent = version;
+      els.mcDetailPing.textContent = ping;
+      els.mcDetailChecked.textContent = formatTime(checkedAt);
+      els.mcMotd.textContent = result.motd || "MOTD not supplied by the server.";
+
+      setOverall("operational", "MINECRAFT SERVER ONLINE", "Live Minecraft status was retrieved successfully.");
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function showError(error) {
+    minecraftState = "error";
+    setCardState(els.mcCard, "offline", "ERROR");
+    els.mcIcon.textContent = "!";
+    els.mcEyebrow.textContent = "STATUS MONITOR";
+    els.mcTitle.textContent = "STATUS CHECK FAILED";
+    els.mcText.textContent =
+      "The website could not retrieve the configured status endpoint. No online/offline result has been invented.";
+    els.mcNote.textContent = error?.message || "Unknown status error.";
+    els.mcChecked.textContent = `Attempted ${formatTime()}`;
+    setOverall("offline", "STATUS CHECK FAILED", "The live Minecraft check could not be completed.");
+  }
+
+  async function refresh() {
+    refreshButton.disabled = true;
+    refreshButton.textContent = "CHECKING…";
+    els.pageChecked.textContent = formatTime();
+
+    try {
+      await fetchMinecraft();
+    } catch (error) {
+      console.error(error);
+      showError(error);
+    } finally {
+      refreshButton.disabled = false;
+      refreshButton.textContent = "REFRESH STATUS";
+    }
+  }
+
+  refreshButton.addEventListener("click", refresh);
+
+  showUnconfigured();
+  els.pageChecked.textContent = formatTime();
+
+  if (config.SERVER_ADDRESS) {
+    refresh();
+    const interval = Number(config.REFRESH_INTERVAL_MS || 60000);
+    if (interval >= 30000) {
+      window.setInterval(refresh, interval);
+    }
+  }
+})();

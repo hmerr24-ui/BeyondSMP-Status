@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Beyond SMP Status — live service and Minecraft server status.">
+  <title>Beyond SMP Status</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="https://beyond-smp.com">
+      <img src="logo.png" alt="Beyond SMP logo" class="site-logo">
+      <span class="brand-text">BEYOND <b>SMP</b></span>
+    </a>
+
+    <nav>
+      <a href="#services">Services</a>
+      <a href="#minecraft">Minecraft</a>
+      <a href="#history">History</a>
+      <a href="https://discord.beyond-smp.com">Discord</a>
+      <a href="https://beyond-smp.com">Main Site</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-content">
+        <p class="eyebrow">OFFICIAL BEYOND SMP SERVICE</p>
+        <h1>BEYOND SMP<br><span>STATUS.</span></h1>
+        <p class="hero-text">
+          A live view of the systems that keep Beyond SMP running.
+          Minecraft monitoring is ready to connect to a real status API when the server is online.
+        </p>
+
+        <div class="status-banner" id="overall-status" data-state="loading" aria-live="polite">
+          <span class="status-dot"></span>
+          <div>
+            <strong id="overall-title">CHECKING SYSTEMS</strong>
+            <small id="overall-detail">Connecting to the status monitor…</small>
+          </div>
+        </div>
+
+        <div class="buttons">
+          <button class="button primary" id="refresh-button" type="button">REFRESH STATUS</button>
+          <a class="button secondary" href="https://beyond-smp.com">BACK TO BEYOND SMP</a>
+        </div>
+      </div>
+
+      <div class="hero-mark">S</div>
+    </section>
+
+    <section class="section" id="services">
+      <p class="eyebrow">SYSTEM OVERVIEW</p>
+      <h2>SERVICES</h2>
+      <p class="section-text">
+        Each service is shown independently. A service is only marked operational when its connected
+        monitor reports that state — nothing on this page is hard-coded as live.
+      </p>
+
+      <div class="service-grid">
+        <article class="status-card" id="card-minecraft" data-state="loading">
+          <div class="card-top">
+            <span class="card-icon">🎮</span>
+            <span class="state-pill">CHECKING</span>
+          </div>
+          <h3>MINECRAFT SERVER</h3>
+          <p class="card-description">Live server availability and player information.</p>
+          <div class="metric-row">
+            <div><span>PLAYERS</span><strong id="minecraft-players">—</strong></div>
+            <div><span>VERSION</span><strong id="minecraft-version">—</strong></div>
+            <div><span>PING</span><strong id="minecraft-ping">—</strong></div>
+          </div>
+          <div class="card-footer">
+            <span id="minecraft-note">Monitoring is being configured.</span>
+            <span id="minecraft-checked">Not checked</span>
+          </div>
+        </article>
+
+        <article class="status-card" id="card-discord" data-state="unconfigured">
+          <div class="card-top">
+            <span class="card-icon">💬</span>
+            <span class="state-pill">NOT MONITORED</span>
+          </div>
+          <h3>DISCORD</h3>
+          <p class="card-description">Community and communications service.</p>
+          <div class="service-placeholder">
+            <strong>MONITORING NOT CONNECTED</strong>
+            <span>Ready for a live health endpoint later.</span>
+          </div>
+          <div class="card-footer">
+            <a href="https://discord.beyond-smp.com">Open Discord →</a>
+            <span>—</span>
+          </div>
+        </article>
+
+        <article class="status-card" id="card-main" data-state="unconfigured">
+          <div class="card-top">
+            <span class="card-icon">🌐</span>
+            <span class="state-pill">NOT MONITORED</span>
+          </div>
+          <h3>MAIN WEBSITE</h3>
+          <p class="card-description">The main Beyond SMP website.</p>
+          <div class="service-placeholder">
+            <strong>MONITORING NOT CONNECTED</strong>
+            <span>Ready for a live health endpoint later.</span>
+          </div>
+          <div class="card-footer">
+            <a href="https://beyond-smp.com">Open Main Site →</a>
+            <span>—</span>
+          </div>
+        </article>
+
+        <article class="status-card" id="card-events" data-state="unconfigured">
+          <div class="card-top">
+            <span class="card-icon">📅</span>
+            <span class="state-pill">NOT MONITORED</span>
+          </div>
+          <h3>EVENTS WEBSITE</h3>
+          <p class="card-description">Events, battles and Beyond SMP history.</p>
+          <div class="service-placeholder">
+            <strong>MONITORING NOT CONNECTED</strong>
+            <span>Ready for a live health endpoint later.</span>
+          </div>
+          <div class="card-footer">
+            <a href="https://events.beyond-smp.com">Open Events →</a>
+            <span>—</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section minecraft-section" id="minecraft">
+      <div class="section-heading-row">
+        <div>
+          <p class="eyebrow">LIVE GAME SERVICE</p>
+          <h2>MINECRAFT</h2>
+          <p class="section-text">
+            When a real server address is configured, this panel will retrieve its status automatically.
+          </p>
+        </div>
+        <div class="live-label"><span></span> LIVE MONITOR</div>
+      </div>
+
+      <div class="minecraft-panel" id="minecraft-panel">
+        <div class="mc-main-status">
+          <div class="big-state-icon" id="minecraft-state-icon">?</div>
+          <div>
+            <p class="eyebrow" id="minecraft-eyebrow">MONITORING SETUP</p>
+            <h3 id="minecraft-state-title">SERVER ADDRESS NOT CONFIGURED</h3>
+            <p id="minecraft-state-text">
+              No Minecraft server address has been supplied yet, so this page will not pretend the server is online or offline.
+            </p>
+          </div>
+        </div>
+
+        <div class="mc-stats">
+          <div><span>PLAYERS</span><strong id="mc-detail-players">—</strong></div>
+          <div><span>CAPACITY</span><strong id="mc-detail-capacity">—</strong></div>
+          <div><span>VERSION</span><strong id="mc-detail-version">—</strong></div>
+          <div><span>LATENCY</span><strong id="mc-detail-ping">—</strong></div>
+          <div><span>LAST CHECKED</span><strong id="mc-detail-checked">—</strong></div>
+        </div>
+
+        <div class="motd-box">
+          <span>MOTD</span>
+          <p id="mc-motd">Not available until the server monitor is connected.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section history-section" id="history">
+      <p class="eyebrow">BEYOND SMP MONITORING</p>
+      <h2>STATUS HISTORY</h2>
+      <p class="section-text">
+        A real uptime history requires a monitor that records checks over time. This page is prepared
+        for that data, but does not invent uptime percentages or historical outages.
+      </p>
+
+      <div class="history-card">
+        <div class="history-empty">
+          <span class="history-mark">—</span>
+          <h3>HISTORY NOT CONNECTED</h3>
+          <p>
+            Once a backend or monitoring service is connected, this area can show uptime,
+            incidents and a timeline of real status changes.
+          </p>
+        </div>
+        <div class="history-meta">
+          <span>LAST PAGE CHECK</span>
+          <strong id="page-checked">—</strong>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <strong>BEYOND SMP</strong>
+    <span>STATUS • SYSTEMS • MONITORING</span>
+    <span>© 2026 Beyond SMP</span>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
