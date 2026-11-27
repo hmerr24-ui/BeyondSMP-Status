@@ -348,11 +348,9 @@
   showUnconfigured();
   els.pageChecked.textContent = formatTime();
 
-  if (config.SERVER_ADDRESS) {
-    refresh();
-    const interval = Number(config.REFRESH_INTERVAL_MS || 60000);
-    if (interval >= 30000) {
-      window.setInterval(refresh, interval);
-    }
+  refresh();
+  const interval = Number(config.REFRESH_INTERVAL_MS || 60000);
+  if (interval >= 30000) {
+    window.setInterval(refresh, interval);
   }
 })();
