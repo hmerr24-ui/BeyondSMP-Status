@@ -173,7 +173,6 @@
       }
 
       const data = await response.json();
-      const extraResults = renderAdditionalServices(data);
       const result = normaliseMcStatus(data, checkedAt);
 
       if (!result.online) {
@@ -299,6 +298,7 @@
       if (!response.ok) throw new Error(`Status file returned HTTP ${response.status}.`);
 
       const data = await response.json();
+      const extraResults = renderAdditionalServices(data);
 
       const results = await Promise.all([
         checkWebsiteService("main", "card-main", "main-status", "main-latency", "main-checked", data),
