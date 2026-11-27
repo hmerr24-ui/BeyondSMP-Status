@@ -173,6 +173,7 @@
       }
 
       const data = await response.json();
+      const extraResults = renderAdditionalServices(data);
       const result = normaliseMcStatus(data, checkedAt);
 
       if (!result.online) {
@@ -259,6 +260,36 @@
     return { state: result.state === "error" ? "error" : "offline" };
   }
 
+  function renderAdditionalServices(data) {
+    const grid = document.querySelector(".service-grid");
+    if (!grid) return [];
+    const extras = Object.entries(config.SERVICES || {}).filter(([key]) => !["main", "events"].includes(key));
+    return extras.map(([key, service]) => {
+      const result = data?.services?.[key] || { state: "unconfigured" };
+      let label = "NOT MONITORED";
+      let detail = "Monitoring data is not available.";
+      if (result.state === "operational") { label = "OPERATIONAL"; detail = "Responding normally."; }
+      else if (result.state === "offline") { label = "OFFLINE"; detail = "The website returned an unsuccessful response."; }
+      else if (result.state === "error") { label = "CHECK FAILED"; detail = "The monitor could not reach this website."; }
+      let card = document.getElementById("card-" + key);
+      if (!card) {
+        card = document.createElement("article");
+        card.className = "status-card";
+        card.id = "card-" + key;
+        card.innerHTML = '<div class="card-top"><span class="card-icon">🌐</span><span class="state-pill"></span></div><h3></h3><p class="card-description">Website availability and response time.</p><div class="service-metrics"><div><span>STATUS</span><strong class="extra-status"></strong></div><div><span>RESPONSE</span><strong class="extra-latency"></strong></div></div><div class="card-footer"><a target="_blank" rel="noopener">Open website →</a><span class="extra-checked"></span></div>';
+        grid.appendChild(card);
+      }
+      card.querySelector("h3").textContent = service.name.toUpperCase();
+      card.querySelector(".state-pill").textContent = label;
+      card.querySelector(".extra-status").textContent = result.state === "operational" ? "Operational" : result.state === "offline" ? "Offline" : result.state === "error" ? "Check failed" : "Not monitored";
+      card.querySelector(".extra-latency").textContent = result.latency_ms != null ? Math.round(result.latency_ms) + " ms" : "—";
+      card.querySelector(".extra-checked").textContent = result.checked_at ? "Checked " + formatTime(new Date(result.checked_at)) : "—";
+      card.querySelector("a").href = service.url;
+      card.dataset.state = result.state || "unconfigured";
+      return { state: result.state || "unconfigured" };
+    });
+  }
+
   async function checkServices() {
     try {
       const response = await fetch(`${config.SERVICE_STATUS_FILE || "status.json"}?t=${Date.now()}`, {
@@ -281,7 +312,7 @@
         }
       }
 
-      const realResults = results.filter(r => r.state !== "unconfigured");
+      const realResults = [...results, ...extraResults].filter(r => r.state !== "unconfigured");
       if (!realResults.length) return;
 
       if (realResults.some(r => r.state === "offline" || r.state === "error")) {
