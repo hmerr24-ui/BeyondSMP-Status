@@ -295,26 +295,6 @@
     }
   }
 
-  async function checkServices() {
-    const results = await Promise.all([
-      checkWebsiteService("main", "card-main", "main-status", "main-latency", "main-checked"),
-      checkWebsiteService("events", "card-events", "events-status", "events-latency", "events-checked")
-    ]);
-
-    // Minecraft is deliberately allowed to remain unconfigured.
-    // Service monitoring only changes the overall banner when a real API exists.
-    if (!config.SERVICE_API_URL) return;
-
-    const realResults = results.filter(r => r.state !== "unconfigured");
-    if (!realResults.length) return;
-
-    if (realResults.some(r => r.state === "offline" || r.state === "error")) {
-      setOverall("offline", "SOME SYSTEMS NEED ATTENTION", "One or more monitored websites are unavailable.");
-    } else if (realResults.every(r => r.state === "operational") && minecraftState === "unconfigured") {
-      setOverall("operational", "MONITORED WEBSITES OPERATIONAL", "All connected website checks are responding normally.");
-    }
-  }
-
   async function refresh() {
     refreshButton.disabled = true;
     refreshButton.textContent = "CHECKING…";
